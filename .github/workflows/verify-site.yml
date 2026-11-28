@@ -38,6 +38,7 @@ jobs:
           from html import unescape
           from pathlib import Path
           import re
+          import sys
 
           titles = [
               "SynLogic: Synthesizing Verifiable Reasoning Data at Scale for Learning Logical Reasoning and Beyond",
@@ -47,26 +48,39 @@ jobs:
               "C-Eval: A Multi-Level Multi-Discipline Chinese Evaluation Suite for Foundation Models",
               "Composing Parameter-Efficient Modules with Arithmetic Operations",
           ]
+          failed = False
+          pages = sorted(str(p) for p in Path("_site").rglob("*.html"))
+          if pages != ["_site/index.html", "_site/publications/index.html"]:
+              print(f"FAIL: unexpected page list: {pages}")
+              failed = True
           for name in ["index.html", "publications/index.html"]:
-              path = Path("_site") / name
-              raw = path.read_text()
+              raw = (Path("_site") / name).read_text()
               text = " ".join(unescape(re.sub(r"<[^>]+>", " ", raw)).split())
-              print(f"===== {name} =====")
-              print(text)
               for title in titles:
-                  print(f"{'PASS' if title in text else 'FAIL'}: publication present in {name}: {title}")
-              print(f"{'PASS' if 'jliugi@connect.ust.hk' in text else 'FAIL'}: email in {name}")
-
-          for path in Path("_site").rglob("*.html"):
-              raw = path.read_text()
+                  if title not in text:
+                      print(f"FAIL: missing publication in {name}: {title}")
+                      failed = True
+              if "mailto:jliugi@connect.ust.hk" not in raw:
+                  print(f"FAIL: missing email link in {name}")
+                  failed = True
               for demo in ["Paper Title Number", "GitHub University", "Your Name", "Short biography for the left-hand sidebar", "Red Brick University"]:
                   if demo in raw:
-                      print(f"FAIL: demo text {demo!r} in {path}")
+                      print(f"FAIL: demo text {demo!r} in {name}")
+                      failed = True
+          about = (Path("_site") / "index.html").read_text()
+          for fact in ["Zhiyuan Honor Scholarship", "MINIMAX", "Tencent WXG", "Shanghai AI Lab", "Zifei Shan", "Prof. Yu Cheng", "Professor Junxian He", "https://github.com/Vicent0205", "tbK9jl4AAAAJ", "junteng88716710"]:
+              if fact not in about:
+                  print(f"FAIL: missing personal detail in about page: {fact}")
+                  failed = True
+          print("Build content checks:", "FAILED" if failed else "PASSED")
+          sys.exit(1 if failed else 0)
           PY
       - name: Check published site
-        continue-on-error: true
         run: |
-          curl -sS -o /tmp/live.html -w 'Live site HTTP status: %{http_code}\n' https://spainricardo765-debug.github.io/LJT-Homepage/
-          if [ -s /tmp/live.html ]; then
-            head -c 3000 /tmp/live.html
-          fi
+          curl -fsS -o /tmp/live.html -w 'Live site HTTP status: %{http_code}\n' https://spainricardo765-debug.github.io/LJT-Homepage/
+          python3 - <<'PY'
+          from pathlib import Path
+          raw = Path("/tmp/live.html").read_text()
+          for needle in ["Junteng Liu", "SynLogic", "C-Eval", "jliugi@connect.ust.hk"]:
+              print(f"{'PASS' if needle in raw else 'FAIL'}: live site contains {needle!r}")
+          PY
